@@ -1,0 +1,71 @@
+version: "1"
+
+package:
+  id: com.github.pdfarranger
+  name: pdfarranger
+  version: 1.11.1.0
+  kind: app
+  description: |
+    A GUI utility to merge, split, rearrange, rotate, and crop PDF documents.
+
+command:
+  - /opt/apps/com.github.pdfarranger/files/bin/pdfarranger
+
+base: org.deepin.base/25.2.2
+
+sources:
+  - kind: git
+    url: https://github.com/pdfarranger/pdfarranger.git
+    commit: f8d9c5b9a8b2cf0ec6d8504c245bc9d64bfc9ef6
+    name: pdfarranger
+
+build: |
+  cd /project/linglong/sources/pdfarranger
+  python3 setup.py build
+  python3 setup.py install \
+    --prefix=${PREFIX} \
+    --single-version-externally-managed \
+    --record=/dev/null \
+    --install-lib=${PREFIX}/lib/python3/dist-packages \
+    --install-scripts=${PREFIX}/bin \
+    --install-data=${PREFIX} \
+    --optimize=1
+  # Rename the desktop file to follow the linglong app-id convention.
+  if [ -f "${PREFIX}/share/applications/com.github.jeromerobert.pdfarranger.desktop" ]; then
+    mv "${PREFIX}/share/applications/com.github.jeromerobert.pdfarranger.desktop" "${PREFIX}/share/applications/com.github.pdfarranger.desktop"
+  fi
+  # The linglong runtime does not add the app prefix to the interpreter or
+  # GObject introspection paths, so ship a launcher that injects them.
+  # The app derives "basedir" from sys.argv[0], so we run a small entry script
+  # located under bin/ to make basedir resolve to the app prefix (needed to
+  # locate the share/ data files such as pdfarranger.ui).
+  printf '%s\n' \
+    '#!/bin/bash' \
+    'export PYTHONPATH="/opt/apps/com.github.pdfarranger/files/lib/python3/dist-packages:${PYTHONPATH}"' \
+    'export GI_TYPELIB_PATH="/opt/apps/com.github.pdfarranger/files/lib/x86_64-linux-gnu/girepository-1.0:${GI_TYPELIB_PATH}"' \
+    'export LD_LIBRARY_PATH="/opt/apps/com.github.pdfarranger/files/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH}"' \
+    'exec /usr/bin/python3 /opt/apps/com.github.pdfarranger/files/bin/pdfarranger_entry.py "$@"' > "${PREFIX}/bin/pdfarranger"
+  printf '%s\n' \
+    'import sys' \
+    'from pdfarranger import pdfarranger' \
+    'pdfarranger.PdfArranger().run(sys.argv)' > "${PREFIX}/bin/pdfarranger_entry.py"
+  chmod +x "${PREFIX}/bin/pdfarranger"
+  chmod +x "${PREFIX}/bin/pdfarranger_entry.py"
+  ls -la "${PREFIX}/bin/"
+
+buildext:
+  apt:
+    build_depends:
+      - python3-setuptools
+      - gettext
+    depends:
+      - python3
+      - python3-gi
+      - python3-gi-cairo
+      - python3-cairo
+      - python3-pikepdf
+      - python3-dateutil
+      - python3-packaging
+      - gir1.2-gtk-3.0
+      - gir1.2-glib-2.0
+      - gir1.2-poppler-0.18
